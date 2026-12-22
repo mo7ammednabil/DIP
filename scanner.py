@@ -54,7 +54,7 @@ def crop_paper(image, corners):
 
 
 def magic_colors(image):
-    # Remove the color cast
+   
     channels = []
     for c in cv2.split(image):
         white = np.percentile(c, 95)
@@ -66,7 +66,18 @@ def magic_colors(image):
     s = cv2.convertScaleAbs(s, alpha=1.3, beta=0)
     return cv2.cvtColor(cv2.merge([h, s, v]), cv2.COLOR_HSV2BGR)
 
+def rotate_90(image):
+    return cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
 
+def grayscale(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR) 
+
+def increase_brightness(image, value=50):
+    return cv2.add(image, (value, value, value))
+
+def blur_image(image, kernel=(9, 9)):
+    return cv2.blur(image, kernel)
 def main():
     image = load_and_resize(r"F:\FCI 2027\NN\codes\input.jpeg")
     if image is None:
@@ -85,13 +96,24 @@ def main():
     stages = [(1, "input", image), (2, "rotated", rotated), (3, "detected", overlay),
               (4, "cropped", cropped), (5, "scan", scan)]
 
+    filters = {
+        "rotate90": rotate_90,
+        "grayscale": grayscale,
+        "brightness": lambda img: increase_brightness(img, 70),
+        "blur": lambda img: blur_image(img, (9, 9)),
+    }
+    chosen = ["grayscale", "brightness", "blur"]
+
+    number = 6
+    for name in chosen:
+        stages.append((number, name, filters[name](scan)))
+        number += 1
+
     os.makedirs(OUT_DIR, exist_ok=True)
     for number, name, img in stages:
         path = os.path.join(OUT_DIR, f"{number:02d}_{name}.jpg")
         cv2.imwrite(path, img)
-        print(f"[{number}] {name} -> {path}")
+        print(f"[{number}] {name} -> {path} shape={img.shape}")
     print("Done.")
-
 if __name__ == "__main__":
     main()
-    
