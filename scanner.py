@@ -23,7 +23,6 @@ def detect_paper(image):
     paper = max(contours, key=cv2.contourArea)
     approx = cv2.approxPolyDP(paper, 0.02 * cv2.arcLength(paper, True), True)
 
-    # Order the corners
     pts = approx.reshape(-1, 2)[:4].astype(np.float32)
     s = pts.sum(axis=1)
     d = np.diff(pts, axis=1).ravel()
@@ -54,17 +53,7 @@ def crop_paper(image, corners):
 
 
 def magic_colors(image):
-   
-    channels = []
-    for c in cv2.split(image):
-        white = np.percentile(c, 95)
-        channels.append(cv2.convertScaleAbs(c, alpha=255.0 / max(white, 1), beta=0))
-    balanced = cv2.merge(channels)
-    # Mild saturation boost
-    hsv = cv2.cvtColor(balanced, cv2.COLOR_BGR2HSV)
-    h, s, v = cv2.split(hsv)
-    s = cv2.convertScaleAbs(s, alpha=1.3, beta=0)
-    return cv2.cvtColor(cv2.merge([h, s, v]), cv2.COLOR_HSV2BGR)
+    return cv2.convertScaleAbs(image, alpha=1.2, beta=0)
 
 def rotate_90(image):
     return cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
@@ -78,6 +67,7 @@ def increase_brightness(image, value=50):
 
 def blur_image(image, kernel=(9, 9)):
     return cv2.blur(image, kernel)
+
 def main():
     image = load_and_resize(r"F:\FCI 2027\NN\codes\input.jpeg")
     if image is None:
@@ -102,14 +92,22 @@ def main():
         "brightness": lambda img: increase_brightness(img, 70),
         "blur": lambda img: blur_image(img, (9, 9)),
     }
-    chosen = ["grayscale", "brightness", "blur"]
+    print("Available filters:", ", ".join(filters.keys()))
+    answer = input("Type filter names separated by spaces (or press Enter for none): ").split()
+
+    chosen = []
+    for name in answer:
+        if name in filters:
+            chosen.append(name)
+        else:
+            print(f"Unknown filter: {name}")
 
     number = 6
+    os.makedirs(OUT_DIR, exist_ok=True)
     for name in chosen:
         stages.append((number, name, filters[name](scan)))
         number += 1
 
-    os.makedirs(OUT_DIR, exist_ok=True)
     for number, name, img in stages:
         path = os.path.join(OUT_DIR, f"{number:02d}_{name}.jpg")
         cv2.imwrite(path, img)
